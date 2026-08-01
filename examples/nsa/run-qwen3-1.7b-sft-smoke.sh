@@ -26,7 +26,7 @@ source "${SLIME_ROOT}/scripts/models/qwen3-1.7B.sh"
 export PYTHONPATH="${SLIME_ROOT}:${NSA_SOURCE_ROOT}:${MEGATRON_PATH}:${PYTHONPATH:-}"
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 
-# Convert Hugging Face weights only when the Megatron cache is absent; later Modal runs reuse the Volume.
+# Convert Hugging Face weights only when the Megatron checkpoint cache is absent; later runs reuse it.
 if [[ ! -f "${MEGATRON_CKPT}/latest_checkpointed_iteration.txt" ]]; then
     echo "First run: converting Qwen3-1.7B Hugging Face weights to a Megatron checkpoint."
     python3 tools/convert_hf_to_torch_dist.py \

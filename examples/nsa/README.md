@@ -97,10 +97,6 @@ PROMPT_DATA=/data/math8k-sft.jsonl SAVE_DIR=/checkpoints/qwen3-sft ... \
 bash examples/nsa/run-qwen3-1.7b-sft.sh
 ```
 
-`modal_nsa_sft_pipeline.py` is the Modal end-to-end validation entry point. By
-default it trains on eight real MATH records for 5+1 steps and evaluates on two
-AIME24 problems. This scale proves connectivity, not model quality.
-
 ## DPO training flow
 
 DPO reuses the same Megatron, NSA, checkpoint, and Vortex evaluation
@@ -137,22 +133,6 @@ PREFERENCE_DATA=/data/ultrafeedback-dpo.jsonl SAVE_DIR=/checkpoints/qwen3-dpo ..
 bash examples/nsa/run-qwen3-1.7b-dpo.sh
 ```
 
-`modal_nsa_dpo_pipeline.py` is the Modal validation entry point. It reads real
-UltraFeedback Binarized pairs, runs 3+1 steps, and evaluates on two AIME24
-problems. This also validates connectivity rather than quality.
-
-For a stability and small-scale quality comparison capped at 50 steps on a
-personal Modal budget:
-
-```bash
-modal run modal_nsa_dpo_pipeline.py --mode quality50
-```
-
-This mode enforces hard limits: at most 50 DPO steps, ten AIME24 problems, and
-1,024 generated tokens per problem, with a single checkpoint save at the end.
-It evaluates the SFT baseline and DPO-50 under identical Vortex settings to
-detect instability or an obvious regression. It is not a complete benchmark.
-
 ## Generic evaluation entry point
 
 SFT, DPO, and other compatible checkpoints use the same command. Checkpoint
@@ -170,22 +150,6 @@ Common overrides include `MODEL_ARGS_SCRIPT`, `EVAL_NAME`, `EVAL_INPUT_KEY`,
 `EVAL_LABEL_KEY`, `RM_TYPE`, `EVAL_TEMPERATURE`, `EVAL_TOP_P`, `TP_SIZE`, and the
 full `VORTEX_CONFIG`. When increasing response length, also update and validate
 Vortex `max_seq_lens` and the model context length.
-
-## Modal validation entry points
-
-These entry points isolate failures at different layers. They are not four
-independent production training implementations:
-
-| File | Purpose |
-| --- | --- |
-| `modal_vortex_smoke.py` | Validate only Slime/SGLang/Vortex rollout |
-| `modal_nsa_train_smoke.py` | Validate one NSA forward/backward/update |
-| `modal_nsa_sft_pipeline.py` | Real SFT, 5+1-step resume, Hugging Face export, and Vortex evaluation |
-| `modal_nsa_dpo_pipeline.py --mode smoke` | Real DPO, 3+1-step resume, Hugging Face export, and Vortex evaluation |
-| `modal_nsa_dpo_pipeline.py --mode quality50` | Budget-capped 50-step stability and before/after comparison |
-
-Use `examples/nsa/*.sh` for normal delivery. The Modal files are cloud
-validation and failure-isolation tools.
 
 ## Local checks
 

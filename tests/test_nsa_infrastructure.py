@@ -110,24 +110,6 @@ def test_math_data_supports_sft_and_eval_contracts() -> None:
 
 
 @pytest.mark.unit
-def test_validation_entrypoints_keep_gpu_budgets_explicit() -> None:
-    dpo_source = (REPO_ROOT / "modal_nsa_dpo_pipeline.py").read_text(encoding="utf-8")
-    assert "1 <= train_steps <= 50" in dpo_source
-    assert "1 <= eval_samples <= 10" in dpo_source
-
-    readme = (REPO_ROOT / "examples/nsa/README.md").read_text(encoding="utf-8")
-    assert "5+1 step" in readme
-    assert "3+1 step" in readme
-
-
-@pytest.mark.unit
-def test_sft_and_dpo_reuse_the_generic_vortex_eval() -> None:
-    for pipeline in ("modal_nsa_sft_pipeline.py", "modal_nsa_dpo_pipeline.py"):
-        source = (REPO_ROOT / pipeline).read_text(encoding="utf-8")
-        assert 'examples/nsa/eval-vortex.sh' in source
-
-
-@pytest.mark.unit
 def test_training_entrypoints_accept_external_model_configuration() -> None:
     for script in (
         REPO_ROOT / "examples/nsa/run-qwen3-1.7b-sft.sh",
