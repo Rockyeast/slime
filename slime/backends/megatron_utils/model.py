@@ -493,6 +493,9 @@ def train_one_step(
                 "total_lengths",
                 "response_lengths",
                 "loss_masks",
+                # Offline preference losses (for example DPO) use this field
+                # as the stable chosen/rejected label. Other losses ignore it.
+                "rewards",
                 "log_probs",
                 "ref_log_probs",
                 "values",

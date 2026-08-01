@@ -1,0 +1,17 @@
+# Slime reads these fields through --custom-config-path and passes them to get_nsa_spec.
+
+# Reuse the Dense-to-Sparse NSA Triton kernel, including its validated backward path.
+nsa_kernel_path: block_sparse_attention.nsa.nsa_func
+
+# Match the page/block semantics used by the Vortex rollout path.
+nsa_block_size: 16
+
+# Maximum KV blocks selected per query during training. Keep this small for MVP tests.
+nsa_block_counts: 8
+
+# Preserve the existing kernel's default window offset.
+nsa_window_offset: 0
+
+# Megatron layer_number is one-based; the adapter converts it to zero-based indexing.
+# Match the Dense-to-Sparse default by keeping the first two attention layers dense.
+nsa_dense_layers: [0, 1]

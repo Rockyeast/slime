@@ -1,5 +1,14 @@
 import argparse
 
+from sglang.srt.plugins import load_plugins
+
+# Slime directly reuses ``ServerArgs.add_cli_args`` instead of entering through
+# ``python -m sglang.launch_server``.  Load out-of-tree SGLang plugins first so
+# they can extend ServerArgs and register their CLI surface (for example,
+# vortex_torch adds ``--vortex-config``) before Slime copies those arguments
+# into its own ``--sglang-*`` namespace.
+load_plugins()
+
 from sglang.srt.server_args import ServerArgs
 from slime.utils.http_utils import _wrap_ipv6
 
