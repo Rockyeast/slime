@@ -445,6 +445,20 @@ class MegatronTrainRayActor(TrainRayActor):
             self.fill_routing_replay(data_iterator, num_microbatches, rollout_data)
 
         with inverse_timer("train_wait"), timer("train"):
+            # Custom offline objectives such as DPO need frozen-reference
+            # log-probs but do not need PPO/GRPO advantages.  Keep this path
+            # separate so they avoid an unnecessary non-gradient actor forward.
+            if not self.args.compute_advantages_and_returns and "ref" in self.weights_backuper.backup_tags:
+                self._switch_model("ref")
+                rollout_data.update(
+                    self.compute_log_prob(
+                        data_iterator,
+                        num_microbatches,
+                        store_prefix="ref_",
+                    )
+                )
+                self._switch_model("actor")
+
             if self.args.compute_advantages_and_returns:
                 if "ref" in self.weights_backuper.backup_tags:
                     if self.args.use_routing_replay:

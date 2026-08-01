@@ -858,6 +858,18 @@ def get_slime_extra_args_provider(add_custom_arguments=None):
                 ),
             )
             parser.add_argument(
+                "--dpo-beta",
+                type=float,
+                default=0.1,
+                help="DPO preference margin temperature used by a custom DPO loss.",
+            )
+            parser.add_argument(
+                "--dpo-label-smoothing",
+                type=float,
+                default=0.0,
+                help="Conservative DPO label smoothing in [0, 0.5).",
+            )
+            parser.add_argument(
                 "--kl-loss-type",
                 type=str,
                 choices=["k1", "k2", "k3", "low_var_kl"],

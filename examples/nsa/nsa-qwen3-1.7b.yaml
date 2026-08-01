@@ -1,0 +1,17 @@
+# 这些字段由 Slime 的 --custom-config-path 读入，并交给 get_nsa_spec。
+
+# 直接复用 Dense-to-Sparse 中已经实现并验证过 backward 的 NSA Triton kernel。
+nsa_kernel_path: block_sparse_attention.nsa.nsa_func
+
+# 与 Vortex rollout 的 page/block 语义保持一致。
+nsa_block_size: 16
+
+# 训练时每个 query 最多选择的 KV block 数。MVP 先用较小值缩短测试。
+nsa_block_counts: 8
+
+# 保留现有 kernel 的窗口偏移默认值。
+nsa_window_offset: 0
+
+# Megatron layer_number 从 1 开始，适配器转成从 0 开始后进行比较。
+# 与 Dense-to-Sparse 默认设置一致：最前面的两层保持稠密 Attention。
+nsa_dense_layers: [0, 1]

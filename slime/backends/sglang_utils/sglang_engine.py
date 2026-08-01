@@ -9,6 +9,14 @@ from urllib.parse import quote
 import requests
 import sglang_router
 from packaging.version import parse
+from sglang.srt.plugins import load_plugins
+
+# ``SGLangEngine`` runs in its own Ray process and may be imported without the
+# CLI parser module. Load plugins in this process too, before inspecting
+# dataclasses.fields(ServerArgs), so out-of-tree fields such as ``vortex`` are
+# not silently filtered from the engine configuration.
+load_plugins()
+
 from sglang.srt.server_args import ServerArgs
 from sglang.srt.utils import kill_process_tree
 from urllib3.exceptions import NewConnectionError
@@ -192,7 +200,15 @@ class SGLangEngine(RayActor):
 
     def _init_normal(self, server_args_dict):
         logger.info(f"Launch HttpServerEngineAdapter at: {self.server_host}:{self.server_port}")
-        self.process = launch_server_process(ServerArgs(**server_args_dict))
+        server_args = ServerArgs(**server_args_dict)
+        if server_args_dict.get("vortex") is not None:
+            if not getattr(server_args, "enable_vortex_sparsity", False):
+                raise RuntimeError(
+                    "Slime passed a Vortex config, but SGLang ServerArgs did not "
+                    "enable Vortex sparsity. Check the vortex_torch plugin runtime."
+                )
+            logger.info(f"Vortex ServerArgs active (rank={self.rank}, config={server_args.vortex})")
+        self.process = launch_server_process(server_args)
 
         if self.worker_type == "encoder":
             return
@@ -606,6 +622,13 @@ def _compute_server_args(
         if hasattr(args, f"sglang_{attr.name}") and attr.name not in kwargs:
             kwargs[attr.name] = getattr(args, f"sglang_{attr.name}")
         unused_keys.discard(attr.name)
+
+    requested_vortex = getattr(args, "sglang_vortex", None)
+    if requested_vortex is not None and kwargs.get("vortex") is None:
+        raise RuntimeError(
+            "--sglang-vortex-config was parsed, but it was not transferred to "
+            "SGLang ServerArgs. Ensure plugins are loaded before argument parsing."
+        )
 
     # Per-server-group overrides from --sglang-config YAML.
     # Applied after base args so they take highest priority.
