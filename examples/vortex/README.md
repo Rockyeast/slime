@@ -17,7 +17,7 @@ This branch is based on Slime commit `56740126`; its Docker base image contains
 environment that runs Slime. If the image already contains the remaining dependencies, use:
 
 ```bash
-python3 -m pip install -e /workspace/vortex_torch --no-deps
+python3 -m pip install -e /path/to/vortex_torch --no-deps
 ```
 
 `--no-deps` prevents pip from replacing the SGLang, Torch, and CUDA versions
