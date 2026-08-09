@@ -10,7 +10,6 @@ source "${SCRIPT_DIR}/common.sh"
 MODEL_PATH="${MODEL_PATH:?Set MODEL_PATH to the Hugging Face checkpoint/tokenizer}"
 POLICY_CKPT="${POLICY_CKPT:?Set POLICY_CKPT to the post-SFT Megatron checkpoint}"
 REF_CKPT="${REF_CKPT:-${POLICY_CKPT}}"
-NSA_SOURCE_ROOT="${NSA_SOURCE_ROOT:?Set NSA_SOURCE_ROOT so block_sparse_attention.nsa is importable}"
 PREFERENCE_DATA="${PREFERENCE_DATA:?Set PREFERENCE_DATA to normalized preference JSONL/Parquet}"
 SAVE_DIR="${SAVE_DIR:?Set SAVE_DIR to the DPO checkpoint output directory}"
 
@@ -29,6 +28,7 @@ RESUME_CKPT="${RESUME_CKPT:-}"
 SAVE_HF_PATTERN="${SAVE_HF_PATTERN:-${SAVE_DIR}/hf/rollout_{rollout_id}}"
 MEGATRON_PATH="${MEGATRON_PATH:-/root/Megatron-LM}"
 RAY_DASHBOARD_PORT="${RAY_DASHBOARD_PORT:-8270}"
+RAY_GCS_PORT="${RAY_GCS_PORT:-6379}"
 
 nsa_require_positive_int "TRAIN_STEPS" "${TRAIN_STEPS}"
 nsa_require_positive_int "BATCH_SIZE" "${BATCH_SIZE}"
@@ -39,7 +39,6 @@ for path in \
     "${POLICY_CKPT}/latest_checkpointed_iteration.txt" \
     "${REF_CKPT}/latest_checkpointed_iteration.txt" \
     "${PREFERENCE_DATA}" \
-    "${NSA_SOURCE_ROOT}/block_sparse_attention/nsa.py" \
     "${MODEL_ARGS_SCRIPT_PATH}" \
     "${NSA_CONFIG_FILE}"; do
     nsa_require_path "${path}"
@@ -48,8 +47,12 @@ done
 cd "${SLIME_ROOT}"
 source "${MODEL_ARGS_SCRIPT_PATH}"
 
-export PYTHONPATH="${SLIME_ROOT}:${NSA_SOURCE_ROOT}:${MEGATRON_PATH}:${PYTHONPATH:-}"
+export PYTHONPATH="${SLIME_ROOT}:${MEGATRON_PATH}:${PYTHONPATH:-}"
 export CUDA_DEVICE_MAX_CONNECTIONS=1
+
+# Slime uses Megatron-Bridge to export the distributed training checkpoint into
+# the Hugging Face layout consumed by SGLang/Vortex.
+nsa_require_python_module "megatron.bridge"
 
 python3 examples/nsa/check_integration.py \
     --spec "${NSA_SPEC_MODULE}" "${NSA_SPEC_FUNCTION}" \
@@ -149,11 +152,13 @@ MISC_ARGS=(
 
 ray start --head \
     --node-ip-address 127.0.0.1 \
+    --port "${RAY_GCS_PORT}" \
     --num-gpus 1 \
     --disable-usage-stats \
     --dashboard-host 127.0.0.1 \
     --dashboard-port "${RAY_DASHBOARD_PORT}"
-trap 'ray stop --force >/dev/null 2>&1 || true' EXIT
+nsa_register_ray_session
+trap 'nsa_stop_registered_ray_session >/dev/null 2>&1 || true' EXIT
 
 ray job submit --address="http://127.0.0.1:${RAY_DASHBOARD_PORT}" \
     --runtime-env-json "{\"env_vars\":{\"PYTHONPATH\":\"${PYTHONPATH}\",\"CUDA_DEVICE_MAX_CONNECTIONS\":\"1\"}}" \
@@ -167,6 +172,8 @@ ray job submit --address="http://127.0.0.1:${RAY_DASHBOARD_PORT}" \
     "${MISC_ARGS[@]}"
 
 final_rollout_id="$((num_rollout - 1))"
+final_hf_checkpoint="${SAVE_HF_PATTERN/\{rollout_id\}/${final_rollout_id}}"
+nsa_require_hf_checkpoint "${final_hf_checkpoint}"
 echo "NSA DPO completed: ${TRAIN_STEPS} updates, latest rollout=${final_rollout_id}."
-echo "Megatron checkpoint：${SAVE_DIR}"
-echo "Hugging Face checkpoint：${SAVE_HF_PATTERN/\{rollout_id\}/${final_rollout_id}}"
+echo "Megatron checkpoint: ${SAVE_DIR}"
+echo "Hugging Face checkpoint: ${final_hf_checkpoint}"

@@ -1,7 +1,7 @@
 # Slime reads these fields through --custom-config-path and passes them to get_nsa_spec.
 
-# Reuse the Dense-to-Sparse NSA Triton kernel, including its validated backward path.
-nsa_kernel_path: block_sparse_attention.nsa.nsa_func
+# Bundled NSA Triton kernel with forward and backward support.
+nsa_kernel_path: slime_plugins.models.block_sparse_attention.nsa.nsa_func
 
 # Match the page/block semantics used by the Vortex rollout path.
 nsa_block_size: 16

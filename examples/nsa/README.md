@@ -1,8 +1,9 @@
 # Slime + Vortex + NSA SFT/DPO Infrastructure
 
-This directory provides single-GPU-validated SFT and DPO infrastructure. The
-inference path uses SGLang + Vortex, while the training path calls the existing
-Dense-to-Sparse NSA Triton forward/backward kernel.
+This directory provides SFT and DPO infrastructure whose original external-kernel
+version was validated on one GPU. The inference path uses SGLang + Vortex, while
+the training path now calls the bundled NSA Triton forward/backward kernel. A
+final GPU regression of this self-contained packaging change is still required.
 
 Call path:
 
@@ -11,7 +12,7 @@ Slime --spec
   -> get_nsa_spec()
   -> Megatron SelfAttention
   -> NSACoreAttention
-  -> block_sparse_attention.nsa.nsa_func
+  -> slime_plugins.models.block_sparse_attention.nsa.nsa_func
   -> ParallelNSAFunction.forward/backward
 ```
 
@@ -21,7 +22,18 @@ Current MVP boundaries:
 - Qwen3 GQA is supported;
 - selected early layers can remain on dense FlashAttention;
 - Context Parallel, MLA, and attention dropout are not supported yet;
-- the kernel is reused from the Dense-to-Sparse checkout rather than copied into Slime.
+- the kernel is vendored in Slime's plugin directory and has no runtime dependency
+  on a neighbouring Dense-to-Sparse/VERL checkout.
+
+The standard Slime CUDA image already contains the kernel's Triton,
+`flash-linear-attention==0.4.1`, FlashAttention, and Ray Job Dashboard
+dependencies. Custom environments must provide equivalent dependencies; a
+minimal `ray` installation is insufficient because these launchers use
+`ray job submit` (install `ray[default]` for the matching Ray version).
+
+The bundled kernel derives from `fla-org/native-sparse-attention`; its original
+copyright header is preserved and the upstream MIT license is included beside
+the vendored source.
 
 GPU validation must observe a finite loss, backward pass, and optimizer step.
 Successful model construction or forward execution alone does not validate the
@@ -32,8 +44,8 @@ training integration.
 | Capability | Evidence | Current boundary |
 | --- | --- | --- |
 | Vortex rollout | A Ray-created SGLang engine loaded the plugin, registered hooks, and generated a response | SGLang 0.5.12.post1; validated on one GPU |
-| NSA SFT | Five real MATH updates followed by one resumed update with model/optimizer/data state restored | Qwen3-1.7B, packed THD, CP=1 |
-| NSA DPO | Three real UltraFeedback updates followed by one resumed update; a separate continuous 50-step run also completed | Reference-based DPO, complete-pair micro-batches, CP=1 |
+| NSA SFT | The earlier external-kernel version completed five real MATH updates followed by one resumed update with model/optimizer/data state restored | Qwen3-1.7B, packed THD, CP=1; bundled-kernel regression pending |
+| NSA DPO | The earlier external-kernel version completed three real UltraFeedback updates followed by one resumed update; a separate continuous 50-step run also completed | Reference-based DPO, complete-pair micro-batches, CP=1; bundled-kernel regression pending |
 | Standalone evaluation | The same Vortex entry point loaded SFT and DPO Hugging Face checkpoints and scored AIME responses | Small-sample validation is not a formal quality benchmark |
 
 The `+1` in `5+1 steps` and `3+1 steps` is a real resumed training update, not
@@ -151,13 +163,22 @@ Common overrides include `MODEL_ARGS_SCRIPT`, `EVAL_NAME`, `EVAL_INPUT_KEY`,
 full `VORTEX_CONFIG`. When increasing response length, also update and validate
 Vortex `max_seq_lens` and the model context length.
 
+On a shared server, set both `RAY_GCS_PORT` and `RAY_DASHBOARD_PORT` to unused
+ports. Ray otherwise defaults its GCS server to port 6379, which may already be
+owned by another job. Set `RAY_TMPDIR` to a short, job-specific path such as
+`/tmp/slime-nsa-12345`; long paths can exceed the Unix-domain socket limit. The
+launchers record and stop only their own Ray session instead of calling a
+machine-wide `ray stop --force`.
+
 ## Local checks
 
 The following checks do not require a GPU:
 
 ```bash
 bash -n examples/nsa/*.sh examples/vortex/*.sh
-python3 -m py_compile examples/nsa/*.py slime_plugins/models/nsa_attention.py
+python3 -m py_compile examples/nsa/*.py \
+  slime_plugins/models/nsa_attention.py \
+  slime_plugins/models/block_sparse_attention/*.py
 python3 -m pytest tests/test_nsa_dpo_objective.py tests/test_nsa_infrastructure.py
 git diff --check
 ```

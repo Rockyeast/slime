@@ -146,9 +146,11 @@ def add_sglang_arguments(parser):
 
 
 def validate_args(args):
-    args.sglang_dp_size = args.sglang_data_parallel_size
-    args.sglang_pp_size = args.sglang_pipeline_parallel_size
-    args.sglang_ep_size = args.sglang_expert_parallel_size
+    # SGLang renamed these fields after v0.5.12. Accept both spellings so the
+    # Vortex-compatible runtime and newer Slime images share one launch path.
+    args.sglang_dp_size = getattr(args, "sglang_data_parallel_size", getattr(args, "sglang_dp_size", 1))
+    args.sglang_pp_size = getattr(args, "sglang_pipeline_parallel_size", getattr(args, "sglang_pp_size", 1))
+    args.sglang_ep_size = getattr(args, "sglang_expert_parallel_size", getattr(args, "sglang_ep_size", 1))
 
     # Compute effective TP size considering PP size
     if args.sglang_pp_size > 1:

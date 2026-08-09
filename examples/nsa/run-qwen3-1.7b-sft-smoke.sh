@@ -8,12 +8,12 @@ SLIME_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 
 MODEL_PATH="${MODEL_PATH:?Set MODEL_PATH to a local Qwen3-1.7B Hugging Face checkpoint}"
 MEGATRON_CKPT="${MEGATRON_CKPT:?Set MEGATRON_CKPT to a persistent checkpoint directory}"
-NSA_SOURCE_ROOT="${NSA_SOURCE_ROOT:?Set NSA_SOURCE_ROOT so block_sparse_attention.nsa is importable}"
 PROMPT_DATA="${PROMPT_DATA:-${SLIME_ROOT}/examples/nsa/smoke-sft.jsonl}"
 MEGATRON_PATH="${MEGATRON_PATH:-/root/Megatron-LM}"
 RAY_DASHBOARD_PORT="${RAY_DASHBOARD_PORT:-8266}"
+RAY_GCS_PORT="${RAY_GCS_PORT:-6379}"
 
-for path in "${MODEL_PATH}" "${PROMPT_DATA}" "${NSA_SOURCE_ROOT}/block_sparse_attention/nsa.py"; do
+for path in "${MODEL_PATH}" "${PROMPT_DATA}"; do
     if [[ ! -e "${path}" ]]; then
         echo "Required path does not exist: ${path}" >&2
         exit 1
@@ -23,7 +23,7 @@ done
 cd "${SLIME_ROOT}"
 source "${SLIME_ROOT}/scripts/models/qwen3-1.7B.sh"
 
-export PYTHONPATH="${SLIME_ROOT}:${NSA_SOURCE_ROOT}:${MEGATRON_PATH}:${PYTHONPATH:-}"
+export PYTHONPATH="${SLIME_ROOT}:${MEGATRON_PATH}:${PYTHONPATH:-}"
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 
 # Convert Hugging Face weights only when the Megatron checkpoint cache is absent; later runs reuse it.
@@ -103,11 +103,13 @@ MISC_ARGS=(
 
 ray start --head \
     --node-ip-address 127.0.0.1 \
+    --port "${RAY_GCS_PORT}" \
     --num-gpus 1 \
     --disable-usage-stats \
     --dashboard-host 127.0.0.1 \
     --dashboard-port "${RAY_DASHBOARD_PORT}"
-trap 'ray stop --force >/dev/null 2>&1 || true' EXIT
+nsa_register_ray_session
+trap 'nsa_stop_registered_ray_session >/dev/null 2>&1 || true' EXIT
 
 ray job submit --address="http://127.0.0.1:${RAY_DASHBOARD_PORT}" \
     --runtime-env-json "{\"env_vars\":{\"PYTHONPATH\":\"${PYTHONPATH}\",\"CUDA_DEVICE_MAX_CONNECTIONS\":\"1\"}}" \

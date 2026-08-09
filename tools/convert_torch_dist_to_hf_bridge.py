@@ -14,15 +14,15 @@ _original_load_model_config = _model_load_save_module.load_model_config
 
 
 def _patched_load_model_config(checkpoint_path):
-    model_cfg, mlm_args = _original_load_model_config(checkpoint_path)
     provider = _provider_override.get("provider")
     if provider is not None:
-        from megatron.bridge.models.model_provider import ModelProviderMixin
+        from megatron.bridge.training.mlm_compat.arguments import _load_args_from_checkpoint
 
-        if not isinstance(model_cfg, ModelProviderMixin):
-            print(f"[convert] Overriding MLM TransformerConfig with Bridge provider: " f"{type(provider).__name__}")
-            return provider, mlm_args
-    return model_cfg, mlm_args
+        mlm_args = _load_args_from_checkpoint(checkpoint_path)
+        print(f"[convert] Using Bridge provider instead of reconstructing MLM TransformerConfig: {type(provider).__name__}")
+        return provider, mlm_args
+
+    return _original_load_model_config(checkpoint_path)
 
 
 _model_load_save_module.load_model_config = _patched_load_model_config

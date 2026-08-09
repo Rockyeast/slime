@@ -14,6 +14,7 @@ MODEL_ARGS_SCRIPT="${MODEL_ARGS_SCRIPT:-scripts/models/qwen3-1.7B.sh}"
 MODEL_ARGS_SCRIPT_PATH="$(nsa_resolve_path "${SLIME_ROOT}" "${MODEL_ARGS_SCRIPT}")"
 MEGATRON_PATH="${MEGATRON_PATH:-/root/Megatron-LM}"
 RAY_DASHBOARD_PORT="${RAY_DASHBOARD_PORT:-8267}"
+RAY_GCS_PORT="${RAY_GCS_PORT:-6379}"
 
 EVAL_NAME="${EVAL_NAME:-AIME}"
 EVAL_INPUT_KEY="${EVAL_INPUT_KEY:-prompt}"
@@ -102,11 +103,13 @@ MISC_ARGS=(
 
 ray start --head \
     --node-ip-address 127.0.0.1 \
+    --port "${RAY_GCS_PORT}" \
     --num-gpus "${ROLLOUT_NUM_GPUS}" \
     --disable-usage-stats \
     --dashboard-host 127.0.0.1 \
     --dashboard-port "${RAY_DASHBOARD_PORT}"
-trap 'ray stop --force >/dev/null 2>&1 || true' EXIT
+nsa_register_ray_session
+trap 'nsa_stop_registered_ray_session >/dev/null 2>&1 || true' EXIT
 
 ray job submit --address="http://127.0.0.1:${RAY_DASHBOARD_PORT}" \
     --runtime-env-json "{\"env_vars\":{\"PYTHONPATH\":\"${PYTHONPATH}\",\"CUDA_DEVICE_MAX_CONNECTIONS\":\"1\"}}" \

@@ -1,10 +1,10 @@
 """Megatron core-attention adapter for the project NSA training kernel.
 
-The existing Dense-to-Sparse implementation registers NSA as a Hugging Face
-attention backend.  Slime trains with Megatron-Core instead, so the HF registry
-is never consulted.  This module adapts Megatron's packed THD Q/K/V tensors to
-the ``[1, total_tokens, heads, head_dim]`` layout expected by the existing NSA
-kernel without copying the Triton implementation into Slime.
+The original Dense-to-Sparse implementation registers NSA as a Hugging Face
+attention backend. Slime trains with Megatron-Core instead, so the HF registry
+is never consulted. This module adapts Megatron's packed THD Q/K/V tensors to
+the ``[1, total_tokens, heads, head_dim]`` layout expected by the bundled NSA
+kernel.
 
 Select :func:`get_nsa_spec` through Megatron's ``--spec`` option and provide the
 NSA settings through Slime's ``--custom-config-path`` YAML file.
@@ -169,7 +169,9 @@ def get_nsa_spec(args, config: TransformerConfig, vp_stage=None):
     del vp_stage  # Layer numbering is supplied by Megatron when modules are built.
 
     config.slime_nsa_kernel_path = getattr(
-        args, "nsa_kernel_path", "block_sparse_attention.nsa.nsa_func"
+        args,
+        "nsa_kernel_path",
+        "slime_plugins.models.block_sparse_attention.nsa.nsa_func",
     )
     config.slime_nsa_block_size = getattr(args, "nsa_block_size", 16)
     config.slime_nsa_block_counts = getattr(args, "nsa_block_counts", 32)
